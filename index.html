@@ -378,7 +378,7 @@
       <button class="step-pill" id="step2Btn" onclick="goStep(2)">第二步</button>
     </div>
 
-    <div class="stage-hint" id="stageHint">拖拽画布：360° 自由旋转 · 滚轮：缩放 · 点击「拆合演示」分步展示算理</div>
+    <div class="stage-hint" id="stageHint">直接拖动方块放到虚线目标区完成拆合 · 拖拽空白处：360° 旋转 · 滚轮：缩放</div>
   </div>
 
   <div class="bottom-bar">
@@ -433,7 +433,12 @@
     targetZoom: 1.0,
     zoomLevelIdx: 1, // 0: 0.78, 1: 1.0, 2: 1.28
     cubes: [],
-    time: 0
+    time: 0,
+    // Interactive drag-and-drop state
+    dragGroup: null, // 'B' | 'C' | null
+    dragOffset: { x: 0, z: 0 },
+    hoverGroup: null,
+    snapFlash: 0
   };
 
   const ZOOM_LEVELS = [0.78, 1.0, 1.28];
@@ -1003,13 +1008,21 @@
     state.pitch += (state.targetPitch - state.pitch) * 0.14;
     state.zoom += (state.targetZoom - state.zoom) * 0.14;
 
-    // Smooth cube motion easing
+    // Smooth cube motion easing (skip dragged group so it tracks pointer immediately)
     for (const c of state.cubes) {
-      c.x += (c.tx - c.x) * 0.12;
-      c.y += (c.ty - c.y) * 0.12;
-      c.z += (c.tz - c.z) * 0.12;
-      c.alpha += (c.tAlpha - c.alpha) * 0.12;
+      if (state.dragGroup && c.group === state.dragGroup) {
+        c.x += ((c.tx + state.dragOffset.x) - c.x) * 0.45;
+        c.y += ((c.ty + 0.55) - c.y) * 0.35;
+        c.z += ((c.tz + state.dragOffset.z) - c.z) * 0.45;
+        c.alpha += (c.tAlpha - c.alpha) * 0.18;
+      } else {
+        c.x += (c.tx - c.x) * 0.14;
+        c.y += (c.ty - c.y) * 0.14;
+        c.z += (c.tz - c.z) * 0.14;
+        c.alpha += (c.tAlpha - c.alpha) * 0.14;
+      }
     }
+    if (state.snapFlash > 0) state.snapFlash = Math.max(0, state.snapFlash - 0.03);
 
     const dpr = Math.min(window.devicePixelRatio || 1, 2);
     const w = stageWrap.clientWidth;
@@ -1024,6 +1037,7 @@
     ctx.clearRect(0, 0, w, h);
 
     drawFloorGrid(w, h);
+    drawDropZone(w, h);
     drawCubes(w, h);
     drawAnnotations(w, h);
     drawGizmo(w);
@@ -1032,26 +1046,144 @@
     requestAnimationFrame(tick);
   }
 
-  // Pointer drag & wheel zoom
+  // Compute active target drop zone in 3D world space for current step
+  function getActiveDropTarget() {
+    if (state.step >= 2) return null;
+    if (state.mode === 'add') {
+      if (state.step === 0) return { group: 'B', wx: -0.45, wz: 0.1, radius: 1.85, label: `把 ${state.b} 个方块拖到这里合并` };
+      if (state.step === 1) return { group: 'C', wx: 1.95, wz: 0.0, radius: 1.75, label: `把 ${state.c} 个方块拖到这里合并` };
+    } else {
+      if (state.step === 0) return { group: 'B', wx: 3.3, wz: -0.6, radius: 1.95, label: `把 ${state.b} 个方块拖到这里移走` };
+      if (state.step === 1) return { group: 'C', wx: 3.3, wz: 0.9, radius: 1.95, label: `把 ${state.c} 个方块拖到这里移走` };
+    }
+    return null;
+  }
+
+  function drawDropZone(w, h) {
+    const target = getActiveDropTarget();
+    if (!target) return;
+    const isDraggingThis = state.dragGroup === target.group;
+    const pulse = 0.5 + 0.5 * Math.sin(state.time * 4.5);
+    const rx = 1.15, rz = 0.95, y = -0.50;
+    const corners = [
+      project(target.wx - rx, y, target.wz - rz, w, h),
+      project(target.wx + rx, y, target.wz - rz, w, h),
+      project(target.wx + rx, y, target.wz + rz, w, h),
+      project(target.wx - rx, y, target.wz + rz, w, h)
+    ];
+    ctx.save();
+    ctx.beginPath();
+    ctx.moveTo(corners[0].sx, corners[0].sy);
+    for (let i = 1; i < 4; i++) ctx.lineTo(corners[i].sx, corners[i].sy);
+    ctx.closePath();
+    ctx.fillStyle = isDraggingThis
+      ? `rgba(56, 232, 255, ${(0.22 + pulse * 0.14).toFixed(3)})`
+      : `rgba(56, 210, 255, ${(0.08 + pulse * 0.06).toFixed(3)})`;
+    ctx.fill();
+    ctx.strokeStyle = isDraggingThis ? '#7CF3FF' : 'rgba(92, 214, 255, 0.72)';
+    ctx.lineWidth = isDraggingThis ? 3 : 2;
+    ctx.setLineDash([7, 5]);
+    ctx.stroke();
+    ctx.restore();
+
+    if (isDraggingThis) {
+      const center = project(target.wx, -0.2, target.wz, w, h);
+      drawPill(center.sx, center.sy + 34, target.label, 'rgba(6, 148, 206, 0.92)', '#8EF4FF');
+    }
+  }
+
+  // Hit-test which draggable cube group ('B' or 'C') is under (mx, my)
+  function hitTestDraggableGroup(mx, my, w, h) {
+    const target = getActiveDropTarget();
+    if (!target) return null;
+    const b = getGroupScreenBounds([target.group], w, h);
+    if (!b) return null;
+    const pad = 20;
+    if (mx >= b.minX - pad && mx <= b.maxX + pad && my >= b.minY - pad && my <= b.maxY + pad) {
+      return target.group;
+    }
+    return null;
+  }
+
+  // Pointer drag (cubes into drop zone OR background 360° orbit) & wheel zoom
   let dragging = false, lastX = 0, lastY = 0;
   stageWrap.addEventListener('pointerdown', (e) => {
     if (e.target.closest('.formula-panel, .step-bar')) return;
+    const rect = stageWrap.getBoundingClientRect();
+    const mx = e.clientX - rect.left;
+    const my = e.clientY - rect.top;
+    const hit = hitTestDraggableGroup(mx, my, rect.width, rect.height);
+    if (hit) {
+      stopAutoPlay();
+      state.dragGroup = hit;
+      state.dragOffset = { x: 0, z: 0 };
+      lastX = e.clientX;
+      lastY = e.clientY;
+      stageWrap.setPointerCapture(e.pointerId);
+      stageWrap.style.cursor = 'grabbing';
+      return;
+    }
     dragging = true;
     lastX = e.clientX;
     lastY = e.clientY;
     stageWrap.setPointerCapture(e.pointerId);
   });
+
   stageWrap.addEventListener('pointermove', (e) => {
-    if (!dragging) return;
-    const dx = e.clientX - lastX;
-    const dy = e.clientY - lastY;
-    lastX = e.clientX;
-    lastY = e.clientY;
-    state.targetYaw += dx * 0.0085;
-    state.targetPitch = Math.max(-0.2, Math.min(1.35, state.targetPitch + dy * 0.007));
+    const rect = stageWrap.getBoundingClientRect();
+    if (state.dragGroup) {
+      const dx = e.clientX - lastX;
+      const dy = e.clientY - lastY;
+      lastX = e.clientX;
+      lastY = e.clientY;
+      // Convert screen delta to world XZ delta along camera yaw
+      const scale = Math.min(rect.width, rect.height) * 0.112 * state.zoom;
+      const sdx = dx / scale;
+      const sdz = dy / (scale * Math.max(0.35, Math.sin(Math.max(0.3, state.pitch))));
+      const cy = Math.cos(state.yaw), sy = Math.sin(state.yaw);
+      state.dragOffset.x += sdx * cy + sdz * sy;
+      state.dragOffset.z += -sdx * sy + sdz * cy;
+      return;
+    }
+    if (dragging) {
+      const dx = e.clientX - lastX;
+      const dy = e.clientY - lastY;
+      lastX = e.clientX;
+      lastY = e.clientY;
+      state.targetYaw += dx * 0.0085;
+      state.targetPitch = Math.max(-0.2, Math.min(1.35, state.targetPitch + dy * 0.007));
+      return;
+    }
+    // Hover cursor feedback over draggable cube group
+    const hit = hitTestDraggableGroup(e.clientX - rect.left, e.clientY - rect.top, rect.width, rect.height);
+    state.hoverGroup = hit;
+    stageWrap.style.cursor = hit ? 'move' : 'grab';
   });
-  stageWrap.addEventListener('pointerup', () => { dragging = false; });
-  stageWrap.addEventListener('pointercancel', () => { dragging = false; });
+
+  function finishDrag() {
+    if (state.dragGroup) {
+      const target = getActiveDropTarget();
+      if (target && target.group === state.dragGroup) {
+        // Compute dragged group's current world center
+        const grpCubes = state.cubes.filter(c => c.group === state.dragGroup);
+        const cx = grpCubes.reduce((s, c) => s + c.x, 0) / grpCubes.length;
+        const cz = grpCubes.reduce((s, c) => s + c.z, 0) / grpCubes.length;
+        const dist = Math.hypot(cx - target.wx, cz - target.wz);
+        if (dist <= target.radius) {
+          state.step = Math.min(2, state.step + 1);
+          state.snapFlash = 1.0;
+          updateTargets();
+          renderFormulaUI();
+        }
+      }
+      state.dragGroup = null;
+      state.dragOffset = { x: 0, z: 0 };
+      stageWrap.style.cursor = 'grab';
+    }
+    dragging = false;
+  }
+  stageWrap.addEventListener('pointerup', finishDrag);
+  stageWrap.addEventListener('pointercancel', finishDrag);
 
   stageWrap.addEventListener('wheel', (e) => {
     e.preventDefault();
