@@ -1,0 +1,1167 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+<title>3D 立体学具建模演示区 · 连加连减</title>
+<style>
+  :root {
+    --bg-outer: #030B29;
+    --bg-card: #061754;
+    --border-glow: rgba(46, 178, 255, 0.55);
+    --text-main: #F0F7FF;
+    --text-sub: #9AC2EE;
+    --btn-bg: rgba(16, 42, 108, 0.85);
+    --btn-border: rgba(82, 180, 255, 0.35);
+    --blue: #2563EB;
+    --cyan: #06B6D4;
+    --green: #10B981;
+    --amber: #F59E0B;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; -webkit-user-select: none; }
+  html, body {
+    width: 100%; height: 100%;
+    overflow: hidden;
+    background: radial-gradient(circle at 50% 30%, #0A216E 0%, #030A24 100%);
+    color: var(--text-main);
+    font-family: "Microsoft YaHei", "PingFang SC", "Segoe UI", sans-serif;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 16px;
+  }
+
+  .app-frame {
+    width: 100%;
+    max-width: 1280px;
+    height: 100%;
+    max-height: 780px;
+    background: linear-gradient(180deg, #061858 0%, #04103B 100%);
+    border: 2px solid var(--border-glow);
+    border-radius: 22px;
+    box-shadow: 0 24px 64px rgba(0, 8, 36, 0.85), inset 0 0 28px rgba(32, 148, 255, 0.14);
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+  }
+
+  /* Top Header Bar */
+  .top-bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 14px 22px;
+    background: linear-gradient(90deg, rgba(10, 32, 102, 0.92), rgba(7, 24, 82, 0.92));
+    border-bottom: 1px solid rgba(72, 172, 255, 0.25);
+    gap: 12px;
+    flex-wrap: wrap;
+  }
+  .title-group {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    font-size: 20px;
+    font-weight: 800;
+    letter-spacing: 0.5px;
+  }
+  .title-dot {
+    width: 13px; height: 13px;
+    border-radius: 50%;
+    background: #FFFFFF;
+    box-shadow: 0 0 12px #58D5FF;
+    flex-shrink: 0;
+  }
+  .header-right {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+  .mode-switch {
+    display: inline-flex;
+    background: rgba(4, 15, 56, 0.85);
+    border: 1px solid rgba(72, 178, 255, 0.4);
+    border-radius: 999px;
+    padding: 3px;
+    gap: 4px;
+  }
+  .mode-btn {
+    border: none;
+    background: transparent;
+    color: #9BC4F2;
+    font-size: 13px;
+    font-weight: 700;
+    padding: 6px 14px;
+    border-radius: 999px;
+    cursor: pointer;
+    transition: all 0.18s ease;
+  }
+  .mode-btn.active {
+    background: linear-gradient(135deg, #2176FF, #08B7E6);
+    color: #fff;
+    box-shadow: 0 2px 10px rgba(14, 158, 255, 0.45);
+  }
+  .badge-pill {
+    background: linear-gradient(135deg, #1E64E8, #1449B8);
+    border: 1px solid rgba(120, 200, 255, 0.55);
+    color: #EAF5FF;
+    font-size: 13px;
+    font-weight: 700;
+    padding: 6px 16px;
+    border-radius: 999px;
+    box-shadow: 0 4px 12px rgba(12, 68, 190, 0.45);
+  }
+
+  /* Main 3D Stage */
+  .stage-wrap {
+    flex: 1;
+    position: relative;
+    min-height: 0;
+    background: radial-gradient(ellipse at 50% 48%, #0B2A84 0%, #05154E 60%, #040F3A 100%);
+    cursor: grab;
+    touch-action: none;
+  }
+  .stage-wrap:active { cursor: grabbing; }
+  canvas#scene {
+    width: 100%;
+    height: 100%;
+    display: block;
+  }
+
+  /* Floating Formula Card (Top Left) */
+  .formula-panel {
+    position: absolute;
+    left: 26px;
+    top: 20px;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    pointer-events: auto;
+    z-index: 10;
+  }
+  .formula-box {
+    background: rgba(5, 18, 66, 0.84);
+    border: 1.5px solid rgba(86, 178, 255, 0.48);
+    border-radius: 16px;
+    padding: 12px 24px;
+    box-shadow: 0 8px 24px rgba(0, 8, 36, 0.45), inset 0 0 18px rgba(45, 160, 255, 0.12);
+    backdrop-filter: blur(8px);
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 6px;
+  }
+  .formula-line {
+    font-size: 32px;
+    font-weight: 900;
+    letter-spacing: 3px;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    line-height: 1.1;
+  }
+  .f-num-a { color: #6EA8FF; }
+  .f-num-b { color: #3CE6FF; }
+  .f-num-c { color: #43ECA6; }
+  .f-op { color: #A6CCF8; font-weight: 700; }
+  .f-res { color: #FFE169; text-shadow: 0 0 12px rgba(255, 225, 105, 0.45); }
+  .f-first-pair {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 0 4px 3px 4px;
+    border-bottom: 3px solid transparent;
+    transition: border-color 0.25s;
+  }
+  .f-first-pair.highlight {
+    border-bottom-color: #38D9FF;
+  }
+  .formula-sub {
+    font-size: 14px;
+    font-weight: 700;
+    color: #9ED0FF;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+  .mid-badge {
+    background: rgba(12, 184, 232, 0.22);
+    border: 1px solid rgba(56, 217, 255, 0.6);
+    color: #70EEFF;
+    padding: 2px 10px;
+    border-radius: 999px;
+    font-size: 13px;
+  }
+  .preset-row {
+    display: flex;
+    gap: 6px;
+    flex-wrap: wrap;
+  }
+  .preset-chip {
+    background: rgba(11, 33, 94, 0.78);
+    border: 1px solid rgba(82, 175, 255, 0.32);
+    color: #A9CEF7;
+    font-size: 12px;
+    font-weight: 700;
+    padding: 4px 10px;
+    border-radius: 999px;
+    cursor: pointer;
+    transition: all 0.15s;
+  }
+  .preset-chip:hover { border-color: #52D4FF; color: #fff; }
+  .preset-chip.active {
+    background: rgba(24, 128, 255, 0.45);
+    border-color: #66DFFF;
+    color: #fff;
+  }
+
+  /* Step Indicator (Top Center-Right) */
+  .step-bar {
+    position: absolute;
+    right: 118px;
+    top: 22px;
+    display: flex;
+    gap: 6px;
+    background: rgba(5, 18, 66, 0.78);
+    border: 1px solid rgba(82, 175, 255, 0.35);
+    border-radius: 999px;
+    padding: 4px;
+    z-index: 10;
+  }
+  .step-pill {
+    border: none;
+    background: transparent;
+    color: #94BBE8;
+    font-size: 12px;
+    font-weight: 700;
+    padding: 6px 12px;
+    border-radius: 999px;
+    cursor: pointer;
+    transition: all 0.18s;
+  }
+  .step-pill.active {
+    background: #0EA5E9;
+    color: #fff;
+    box-shadow: 0 2px 8px rgba(14, 165, 233, 0.5);
+  }
+
+  /* Interaction Hint (Bottom Left of Stage) */
+  .stage-hint {
+    position: absolute;
+    right: 22px;
+    bottom: 12px;
+    font-size: 12px;
+    color: rgba(164, 206, 255, 0.8);
+    background: rgba(4, 16, 56, 0.65);
+    border: 1px solid rgba(72, 172, 255, 0.24);
+    padding: 5px 12px;
+    border-radius: 999px;
+    pointer-events: none;
+  }
+
+  /* Bottom Toolbar */
+  .bottom-bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 12px 22px;
+    background: rgba(4, 15, 54, 0.96);
+    border-top: 1px solid rgba(72, 172, 255, 0.22);
+    gap: 12px;
+    flex-wrap: wrap;
+  }
+  .btn-group {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    flex-wrap: wrap;
+  }
+  .ctrl-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    background: var(--btn-bg);
+    color: #DCEEFF;
+    border: 1.5px solid var(--btn-border);
+    border-radius: 999px;
+    padding: 9px 18px;
+    font-size: 14px;
+    font-weight: 800;
+    cursor: pointer;
+    transition: all 0.16s ease;
+    box-shadow: 0 4px 12px rgba(0, 8, 36, 0.35);
+  }
+  .ctrl-btn:hover {
+    transform: translateY(-1px);
+    border-color: #63DBFF;
+    color: #fff;
+    background: rgba(24, 64, 154, 0.92);
+  }
+  .ctrl-btn.primary {
+    background: linear-gradient(135deg, #1E68F5, #1248C7);
+    border-color: rgba(112, 188, 255, 0.7);
+    color: #fff;
+  }
+  .ctrl-btn.active-cyan {
+    background: linear-gradient(135deg, #06B6D4, #0284C7);
+    border-color: #7CEBFF;
+    color: #fff;
+    box-shadow: 0 0 16px rgba(6, 182, 212, 0.5);
+  }
+  .ctrl-btn.active-blue {
+    background: linear-gradient(135deg, #2563EB, #0EA5E9);
+    border-color: #8CD4FF;
+    color: #fff;
+    box-shadow: 0 0 16px rgba(37, 99, 235, 0.55);
+  }
+  .right-status {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    font-size: 14px;
+    font-weight: 800;
+    color: #DCEEFF;
+  }
+  .switch-tag {
+    cursor: pointer;
+    padding: 7px 14px;
+    border-radius: 999px;
+    background: rgba(16, 185, 129, 0.16);
+    border: 1px solid rgba(52, 211, 153, 0.55);
+    color: #6EE7B7;
+    font-size: 13px;
+    font-weight: 800;
+    transition: all 0.16s;
+  }
+  .switch-tag:hover {
+    background: rgba(16, 185, 129, 0.3);
+    color: #fff;
+  }
+
+  @media (max-width: 820px) {
+    .formula-line { font-size: 24px; }
+    .step-bar { top: auto; bottom: 14px; right: 16px; }
+    .stage-hint { display: none; }
+  }
+</style>
+</head>
+<body>
+<div class="app-frame">
+  <div class="top-bar">
+    <div class="title-group">
+      <span class="title-dot"></span>
+      <span>3D 立体学具建模演示区（可 360° 旋转 · 拆合）</span>
+    </div>
+    <div class="header-right">
+      <div class="mode-switch">
+        <button class="mode-btn active" id="modeAddBtn" onclick="setMode('add')">连加模式</button>
+        <button class="mode-btn" id="modeSubBtn" onclick="setMode('sub')">连减模式</button>
+      </div>
+      <div class="badge-pill">希沃白板 3D 模型嵌入位</div>
+    </div>
+  </div>
+
+  <div class="stage-wrap" id="stageWrap">
+    <canvas id="scene"></canvas>
+
+    <div class="formula-panel">
+      <div class="formula-box">
+        <div class="formula-line" id="formulaLine"></div>
+        <div class="formula-sub" id="formulaSub"></div>
+      </div>
+      <div class="preset-row" id="presetRow"></div>
+    </div>
+
+    <div class="step-bar">
+      <button class="step-pill active" id="step0Btn" onclick="goStep(0)">初始状态</button>
+      <button class="step-pill" id="step1Btn" onclick="goStep(1)">第一步</button>
+      <button class="step-pill" id="step2Btn" onclick="goStep(2)">第二步</button>
+    </div>
+
+    <div class="stage-hint" id="stageHint">拖拽画布：360° 自由旋转 · 滚轮：缩放 · 点击「拆合演示」分步展示算理</div>
+  </div>
+
+  <div class="bottom-bar">
+    <div class="btn-group">
+      <button class="ctrl-btn primary" id="btnRotate" onclick="toggleAutoRotate()">↻ 360° 旋转</button>
+      <button class="ctrl-btn" id="btnZoom" onclick="cycleZoom()">⊕ 缩放视角 (100%)</button>
+      <button class="ctrl-btn active-cyan" id="btnDemo" onclick="nextDemoStep()">❖ 拆合演示</button>
+      <button class="ctrl-btn" id="btnAutoPlay" onclick="toggleAutoPlay()">▶ 自动播放</button>
+      <button class="ctrl-btn" id="btnReset" onclick="resetAll()">↺ 重置模型</button>
+    </div>
+    <div class="right-status">
+      <span class="switch-tag" id="quickSwitch" onclick="toggleMode()">⇄ 切换至连减</span>
+    </div>
+  </div>
+</div>
+
+<script>
+(() => {
+  const canvas = document.getElementById('scene');
+  const ctx = canvas.getContext('2d');
+  const stageWrap = document.getElementById('stageWrap');
+
+  // Lesson-aligned presets
+  const PRESETS = {
+    add: [
+      { a: 5, b: 2, c: 1, label: '例题 5+2+1' },
+      { a: 4, b: 3, c: 2, label: '练习 4+3+2' },
+      { a: 3, b: 4, c: 3, label: '练习 3+4+3' }
+    ],
+    sub: [
+      { a: 8, b: 2, c: 2, label: '例题 8-2-2' },
+      { a: 9, b: 3, c: 2, label: '练习 9-3-2' },
+      { a: 10, b: 4, c: 3, label: '练习 10-4-3' }
+    ]
+  };
+
+  // App state
+  const state = {
+    mode: 'add', // 'add' | 'sub'
+    presetIdx: 0,
+    a: 5, b: 2, c: 1,
+    step: 0, // 0: initial, 1: first op, 2: second op
+    autoRotate: false,
+    autoPlay: false,
+    autoPlayTimer: null,
+    // Camera angles (radians)
+    yaw: -0.62,
+    pitch: 0.48,
+    targetYaw: -0.62,
+    targetPitch: 0.48,
+    zoom: 1.0,
+    targetZoom: 1.0,
+    zoomLevelIdx: 1, // 0: 0.78, 1: 1.0, 2: 1.28
+    cubes: [],
+    time: 0
+  };
+
+  const ZOOM_LEVELS = [0.78, 1.0, 1.28];
+  const ZOOM_LABELS = ['78%', '100%', '128%'];
+
+  // Color themes for 3D cubes
+  const PALETTE = {
+    blue:  { top: '#5D9EFF', left: '#2B6BF2', right: '#1B49B8', edge: '#A6CEFF', glow: 'rgba(62, 146, 255, 0.35)' },
+    cyan:  { top: '#68F1FF', left: '#12C5E8', right: '#0989B0', edge: '#BFF9FF', glow: 'rgba(18, 205, 240, 0.4)' },
+    green: { top: '#66F3B5', left: '#16C77C', right: '#0C8F58', edge: '#B9FCE0', glow: 'rgba(22, 204, 128, 0.4)' },
+    ghostB:{ top: 'rgba(255, 168, 92, 0.35)', left: 'rgba(245, 120, 66, 0.28)', right: 'rgba(195, 78, 42, 0.24)', edge: 'rgba(255, 198, 138, 0.78)', glow: 'rgba(255, 140, 82, 0.2)' },
+    ghostC:{ top: 'rgba(255, 120, 148, 0.35)', left: 'rgba(235, 72, 112, 0.28)', right: 'rgba(175, 42, 78, 0.24)', edge: 'rgba(255, 168, 188, 0.78)', glow: 'rgba(245, 92, 132, 0.2)' }
+  };
+
+  // Layout helper: arranges N cubes nicely in a compact 3D cluster (max 2 layers high)
+  function clusterOffsets(n) {
+    const pts = [];
+    const gap = 1.18;
+    if (n === 1) return [{ x: 0, y: 0, z: 0 }];
+    if (n === 2) return [{ x: -0.58, y: 0, z: 0.35 }, { x: 0.58, y: 0, z: -0.35 }];
+    if (n === 3) return [
+      { x: -0.6, y: 0, z: 0.45 }, { x: 0.6, y: 0, z: 0.45 }, { x: 0, y: 0, z: -0.65 }
+    ];
+    if (n === 4) return [
+      { x: -0.6, y: 0, z: -0.6 }, { x: 0.6, y: 0, z: -0.6 },
+      { x: -0.6, y: 0, z: 0.6 },  { x: 0.6, y: 0, z: 0.6 }
+    ];
+    if (n === 5) return [
+      { x: -1.1, y: 0, z: -0.5 }, { x: 0.1, y: 0, z: -0.5 },
+      { x: -1.1, y: 0, z: 0.7 },  { x: 0.1, y: 0, z: 0.7 },
+      { x: -0.5, y: 1.08, z: 0.1 }
+    ];
+    // General grid up to 10
+    const cols = n <= 6 ? 3 : 4;
+    for (let i = 0; i < n; i++) {
+      const layer = Math.floor(i / (cols * 2));
+      const rem = i % (cols * 2);
+      const r = Math.floor(rem / cols);
+      const c = rem % cols;
+      pts.push({
+        x: (c - (cols - 1) / 2) * gap,
+        y: layer * 1.08,
+        z: (r - 0.5) * gap
+      });
+    }
+    return pts;
+  }
+
+  function buildCubes(immediate = false) {
+    const newCubes = [];
+    if (state.mode === 'add') {
+      const posA = clusterOffsets(state.a);
+      const posB = clusterOffsets(state.b);
+      const posC = clusterOffsets(state.c);
+      posA.forEach((p, i) => newCubes.push({ id: `a${i}`, group: 'A', base: p, colorKey: 'blue' }));
+      posB.forEach((p, i) => newCubes.push({ id: `b${i}`, group: 'B', base: p, colorKey: 'cyan' }));
+      posC.forEach((p, i) => newCubes.push({ id: `c${i}`, group: 'C', base: p, colorKey: 'green' }));
+    } else {
+      // Subtraction: total = a; remaining = a - b - c; group B = b (first removed); group C = c (second removed)
+      const total = state.a;
+      const rem = total - state.b - state.c;
+      const allPos = clusterOffsets(total);
+      for (let i = 0; i < total; i++) {
+        let group = 'A', colorKey = 'blue';
+        if (i >= rem && i < rem + state.b) { group = 'B'; colorKey = 'cyan'; }
+        else if (i >= rem + state.b) { group = 'C'; colorKey = 'green'; }
+        newCubes.push({ id: `s${i}`, group, base: allPos[i], idxInGroup: group === 'B' ? i - rem : (group === 'C' ? i - rem - state.b : i), colorKey });
+      }
+    }
+
+    // Preserve current interpolated positions if IDs match
+    const oldMap = new Map(state.cubes.map(c => [c.id, c]));
+    state.cubes = newCubes.map(c => {
+      const target = computeTargetPos(c);
+      const prev = (!immediate && oldMap.get(c.id)) || null;
+      return {
+        ...c,
+        x: prev ? prev.x : target.x,
+        y: prev ? prev.y : target.y,
+        z: prev ? prev.z : target.z,
+        tx: target.x, ty: target.y, tz: target.z,
+        alpha: prev ? prev.alpha : target.alpha,
+        tAlpha: target.alpha,
+        isGhost: target.isGhost
+      };
+    });
+  }
+
+  function computeTargetPos(cube) {
+    if (state.mode === 'add') {
+      if (state.step === 0) {
+        // Separated into 3 groups: Left (A), Mid (B), Right (C)
+        if (cube.group === 'A') return { x: cube.base.x - 3.3, y: cube.base.y, z: cube.base.z, alpha: 1, isGhost: false };
+        if (cube.group === 'B') return { x: cube.base.x + 0.55, y: cube.base.y, z: cube.base.z + 0.35, alpha: 1, isGhost: false };
+        return { x: cube.base.x + 4.1, y: cube.base.y, z: cube.base.z + 0.25, alpha: 1, isGhost: false };
+      } else if (state.step === 1) {
+        // Step 1: A + B merged tightly on left-center; C still waiting on right
+        if (cube.group === 'A') return { x: cube.base.x - 2.35, y: cube.base.y, z: cube.base.z, alpha: 1, isGhost: false };
+        if (cube.group === 'B') return { x: cube.base.x - 0.15, y: cube.base.y, z: cube.base.z + 0.1, alpha: 1, isGhost: false };
+        return { x: cube.base.x + 3.65, y: cube.base.y, z: cube.base.z + 0.2, alpha: 1, isGhost: false };
+      } else {
+        // Step 2: All A + B + C merged together in center!
+        if (cube.group === 'A') return { x: cube.base.x - 1.5, y: cube.base.y, z: cube.base.z, alpha: 1, isGhost: false };
+        if (cube.group === 'B') return { x: cube.base.x + 0.7, y: cube.base.y, z: cube.base.z, alpha: 1, isGhost: false };
+        return { x: cube.base.x + 2.25, y: cube.base.y, z: cube.base.z, alpha: 1, isGhost: false };
+      }
+    } else {
+      // Subtraction mode
+      if (state.step === 0) {
+        // All 'a' cubes together in center-left
+        return { x: cube.base.x - 0.6, y: cube.base.y, z: cube.base.z, alpha: 1, isGhost: false };
+      } else if (state.step === 1) {
+        // Step 1: Group B moves out to right & turns ghost
+        if (cube.group === 'B') {
+          return { x: 3.1 + cube.idxInGroup * 1.15, y: 0.45, z: -0.6, alpha: 0.65, isGhost: true };
+        }
+        return { x: cube.base.x - 1.4, y: cube.base.y, z: cube.base.z, alpha: 1, isGhost: false };
+      } else {
+        // Step 2: Group B & C both moved out
+        if (cube.group === 'B') {
+          return { x: 2.6 + cube.idxInGroup * 1.1, y: 0.35, z: -1.1, alpha: 0.5, isGhost: true };
+        }
+        if (cube.group === 'C') {
+          return { x: 2.6 + cube.idxInGroup * 1.1, y: 0.35, z: 0.9, alpha: 0.55, isGhost: true };
+        }
+        return { x: cube.base.x - 1.9, y: cube.base.y, z: cube.base.z, alpha: 1, isGhost: false };
+      }
+    }
+  }
+
+  function updateTargets() {
+    state.cubes.forEach(c => {
+      const t = computeTargetPos(c);
+      c.tx = t.x; c.ty = t.y; c.tz = t.z;
+      c.tAlpha = t.alpha;
+      c.isGhost = t.isGhost;
+    });
+  }
+
+  function renderFormulaUI() {
+    const op = state.mode === 'add' ? '+' : '−';
+    const mid = state.mode === 'add' ? (state.a + state.b) : (state.a - state.b);
+    const total = state.mode === 'add' ? (mid + state.c) : (mid - state.c);
+
+    const fLine = document.getElementById('formulaLine');
+    const highlightFirst = state.step >= 1 ? 'highlight' : '';
+    const resDisplay = state.step === 2 ? `<span class="f-res">${total}</span>` : `<span class="f-res" style="opacity:0.45">${total}</span>`;
+    fLine.innerHTML = `
+      <span class="f-first-pair ${highlightFirst}">
+        <span class="f-num-a">${state.a}</span>
+        <span class="f-op">${op}</span>
+        <span class="f-num-b">${state.b}</span>
+      </span>
+      <span class="f-op">${op}</span>
+      <span class="f-num-c">${state.c}</span>
+      <span class="f-op">=</span>
+      ${resDisplay}
+    `;
+
+    const fSub = document.getElementById('formulaSub');
+    if (state.mode === 'add') {
+      if (state.step === 0) {
+        fSub.innerHTML = `<span>三部分依次合并</span><span class="mid-badge">准备：先算 ${state.a} + ${state.b}</span>`;
+      } else if (state.step === 1) {
+        fSub.innerHTML = `<span class="mid-badge">第一步：先合 ${state.a} + ${state.b} = ${mid}</span><span>记住中间得数 ${mid}！</span>`;
+      } else {
+        fSub.innerHTML = `<span class="mid-badge">第二步：再算 ${mid} + ${state.c} = ${total}</span><span style="color:#FFE169">合并完成！</span>`;
+      }
+    } else {
+      if (state.step === 0) {
+        fSub.innerHTML = `<span>总数 ${state.a} 个连续去掉</span><span class="mid-badge">准备：先算 ${state.a} − ${state.b}</span>`;
+      } else if (state.step === 1) {
+        fSub.innerHTML = `<span class="mid-badge">第一步：先算 ${state.a} − ${state.b} = ${mid}</span><span>记住中间得数 ${mid}！</span>`;
+      } else {
+        fSub.innerHTML = `<span class="mid-badge">第二步：再算 ${mid} − ${state.c} = ${total}</span><span style="color:#FFE169">还剩 ${total} 个！</span>`;
+      }
+    }
+
+    // Presets
+    const row = document.getElementById('presetRow');
+    row.innerHTML = PRESETS[state.mode].map((p, idx) =>
+      `<button class="preset-chip ${idx === state.presetIdx ? 'active' : ''}" onclick="selectPreset(${idx})">${p.label}</button>`
+    ).join('');
+
+    // Step pills
+    [0, 1, 2].forEach(i => {
+      document.getElementById(`step${i}Btn`).classList.toggle('active', state.step === i);
+    });
+
+    // Mode buttons
+    document.getElementById('modeAddBtn').classList.toggle('active', state.mode === 'add');
+    document.getElementById('modeSubBtn').classList.toggle('active', state.mode === 'sub');
+    document.getElementById('quickSwitch').textContent = state.mode === 'add' ? '⇄ 切换至连减' : '⇄ 切换至连加';
+  }
+
+  // 3D Projection Math
+  function rotatePoint(x, y, z, yaw, pitch) {
+    // Rotate around Y (yaw)
+    const cy = Math.cos(yaw), sy = Math.sin(yaw);
+    const x1 = x * cy - z * sy;
+    const z1 = x * sy + z * cy;
+    // Rotate around X (pitch)
+    const cp = Math.cos(pitch), sp = Math.sin(pitch);
+    const y2 = y * cp - z1 * sp;
+    const z2 = y * sp + z1 * cp;
+    return { x: x1, y: y2, z: z2 };
+  }
+
+  function project(x, y, z, w, h) {
+    const p = rotatePoint(x, y, z, state.yaw, state.pitch);
+    const camDist = 14.5;
+    const scale = Math.min(w, h) * 0.112 * state.zoom;
+    const persp = camDist / (camDist - p.z);
+    return {
+      sx: w * 0.5 + p.x * scale * persp,
+      sy: h * 0.52 - p.y * scale * persp,
+      rx: p.x,
+      ry: p.y,
+      z: p.z,
+      persp
+    };
+  }
+
+  // Draw isometric 3D floor grid
+  function drawFloorGrid(w, h) {
+    ctx.save();
+    ctx.lineWidth = 1;
+    const gridN = 6;
+    const step = 1.25;
+    const y = -0.54;
+    for (let i = -gridN; i <= gridN; i++) {
+      const alpha = 0.06 + (1 - Math.abs(i) / gridN) * 0.12;
+      ctx.strokeStyle = `rgba(74, 174, 255, ${alpha.toFixed(3)})`;
+      // Line along X
+      let p1 = project(-gridN * step, y, i * step, w, h);
+      let p2 = project(gridN * step, y, i * step, w, h);
+      ctx.beginPath(); ctx.moveTo(p1.sx, p1.sy); ctx.lineTo(p2.sx, p2.sy); ctx.stroke();
+      // Line along Z
+      p1 = project(i * step, y, -gridN * step, w, h);
+      p2 = project(i * step, y, gridN * step, w, h);
+      ctx.beginPath(); ctx.moveTo(p1.sx, p1.sy); ctx.lineTo(p2.sx, p2.sy); ctx.stroke();
+    }
+    ctx.restore();
+  }
+
+  // Build 6 faces of a unit cube at (cx, cy, cz)
+  const CUBE_VERTS = [
+    [-0.46, -0.46, -0.46], [0.46, -0.46, -0.46], [0.46, 0.46, -0.46], [-0.46, 0.46, -0.46],
+    [-0.46, -0.46,  0.46], [0.46, -0.46,  0.46], [0.46, 0.46,  0.46], [-0.46, 0.46,  0.46]
+  ];
+  const CUBE_FACES = [
+    { idx: [3, 2, 6, 7], shade: 'top',   n: [0, 1, 0] },
+    { idx: [0, 1, 5, 4], shade: 'right', n: [0, -1, 0] },
+    { idx: [4, 5, 6, 7], shade: 'left',  n: [0, 0, 1] },
+    { idx: [1, 0, 3, 2], shade: 'right', n: [0, 0, -1] },
+    { idx: [0, 4, 7, 3], shade: 'left',  n: [-1, 0, 0] },
+    { idx: [5, 1, 2, 6], shade: 'right', n: [1, 0, 0] }
+  ];
+
+  function drawCubes(w, h) {
+    const faceList = [];
+    const shadowList = [];
+
+    for (const cube of state.cubes) {
+      // Floor shadow
+      const sh = project(cube.x, -0.52, cube.z, w, h);
+      shadowList.push({ sx: sh.sx, sy: sh.sy, r: 24 * state.zoom * sh.persp, alpha: cube.alpha * 0.28 });
+
+      const pal = cube.isGhost
+        ? (cube.group === 'B' ? PALETTE.ghostB : PALETTE.ghostC)
+        : PALETTE[cube.colorKey];
+
+      const projVerts = CUBE_VERTS.map(v => project(cube.x + v[0], cube.y + v[1], cube.z + v[2], w, h));
+
+      for (const f of CUBE_FACES) {
+        const pts = f.idx.map(i => projVerts[i]);
+        // Exact perspective backface culling using rotated outward normal
+        const rn = rotatePoint(f.n[0], f.n[1], f.n[2], state.yaw, state.pitch);
+        const fcx = (pts[0].rx + pts[1].rx + pts[2].rx + pts[3].rx) / 4;
+        const fcy = (pts[0].ry + pts[1].ry + pts[2].ry + pts[3].ry) / 4;
+        const fcz = (pts[0].z + pts[1].z + pts[2].z + pts[3].z) / 4;
+        const dot = rn.x * (-fcx) + rn.y * (-fcy) + rn.z * (14.5 - fcz);
+        if (dot <= 0 && !cube.isGhost) continue;
+
+        const avgZ = fcz;
+        faceList.push({
+          pts, avgZ,
+          fill: pal[f.shade],
+          edge: pal.edge,
+          alpha: cube.alpha,
+          isGhost: cube.isGhost
+        });
+      }
+    }
+
+    // Draw shadows first
+    for (const s of shadowList) {
+      ctx.save();
+      ctx.fillStyle = `rgba(2, 8, 32, ${s.alpha.toFixed(3)})`;
+      ctx.beginPath();
+      ctx.ellipse(s.sx, s.sy, s.r, s.r * 0.52, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
+
+    // Sort back-to-front
+    faceList.sort((a, b) => a.avgZ - b.avgZ);
+
+    for (const f of faceList) {
+      ctx.save();
+      ctx.globalAlpha = f.alpha;
+      ctx.beginPath();
+      ctx.moveTo(f.pts[0].sx, f.pts[0].sy);
+      ctx.lineTo(f.pts[1].sx, f.pts[1].sy);
+      ctx.lineTo(f.pts[2].sx, f.pts[2].sy);
+      ctx.lineTo(f.pts[3].sx, f.pts[3].sy);
+      ctx.closePath();
+      ctx.fillStyle = f.fill;
+      ctx.fill();
+      ctx.strokeStyle = f.edge;
+      ctx.lineWidth = f.isGhost ? 1.2 : 1.5;
+      if (f.isGhost) ctx.setLineDash([4, 3]);
+      ctx.stroke();
+      ctx.restore();
+    }
+  }
+
+  // Compute 2D screen bounding box for a group of cubes
+  function getGroupScreenBounds(groups, w, h) {
+    let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+    let count = 0;
+    for (const c of state.cubes) {
+      if (!groups.includes(c.group)) continue;
+      count++;
+      for (const v of CUBE_VERTS) {
+        const p = project(c.x + v[0], c.y + v[1], c.z + v[2], w, h);
+        if (p.sx < minX) minX = p.sx;
+        if (p.sy < minY) minY = p.sy;
+        if (p.sx > maxX) maxX = p.sx;
+        if (p.sy > maxY) maxY = p.sy;
+      }
+    }
+    return count ? { minX, minY, maxX, maxY, cx: (minX + maxX) / 2, cy: (minY + maxY) / 2 } : null;
+  }
+
+  function drawPill(x, y, text, bg, border, textColor = '#FFFFFF') {
+    ctx.save();
+    ctx.font = '800 15px "Microsoft YaHei", "PingFang SC", sans-serif';
+    const tw = ctx.measureText(text).width;
+    const pw = tw + 28, ph = 32;
+    const rx = x - pw / 2, ry = y - ph / 2;
+    ctx.fillStyle = bg;
+    ctx.strokeStyle = border;
+    ctx.lineWidth = 1.5;
+    roundRect(ctx, rx, ry, pw, ph, 16);
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = textColor;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(text, x, y + 0.5);
+    ctx.restore();
+  }
+
+  function roundRect(ctx, x, y, w, h, r) {
+    ctx.beginPath();
+    ctx.moveTo(x + r, y);
+    ctx.arcTo(x + w, y, x + w, y + h, r);
+    ctx.arcTo(x + w, y + h, x, y + h, r);
+    ctx.arcTo(x, y + h, x, y, r);
+    ctx.arcTo(x, y, x + w, y, r);
+    ctx.closePath();
+  }
+
+  function drawCurvedArrow(x1, y1, x2, y2, color) {
+    ctx.save();
+    const mx = (x1 + x2) / 2;
+    const my = Math.min(y1, y2) - 42;
+    ctx.strokeStyle = color;
+    ctx.lineWidth = 3;
+    ctx.setLineDash([6, 6]);
+    ctx.beginPath();
+    ctx.moveTo(x1, y1);
+    ctx.quadraticCurveTo(mx, my, x2, y2);
+    ctx.stroke();
+    ctx.setLineDash([]);
+
+    // Arrowhead
+    const angle = Math.atan2(y2 - my, x2 - mx);
+    const len = 13;
+    ctx.fillStyle = color;
+    ctx.beginPath();
+    ctx.moveTo(x2, y2);
+    ctx.lineTo(x2 - len * Math.cos(angle - 0.45), y2 - len * Math.sin(angle - 0.45));
+    ctx.lineTo(x2 - len * Math.cos(angle + 0.45), y2 - len * Math.sin(angle + 0.45));
+    ctx.closePath();
+    ctx.fill();
+    ctx.restore();
+  }
+
+  // Draw dynamic dashed highlight box, arrows, and group labels
+  function drawAnnotations(w, h) {
+    const mid = state.mode === 'add' ? (state.a + state.b) : (state.a - state.b);
+    const total = state.mode === 'add' ? (mid + state.c) : (mid - state.c);
+
+    if (state.mode === 'add') {
+      const bA = getGroupScreenBounds(['A'], w, h);
+      const bB = getGroupScreenBounds(['B'], w, h);
+      const bC = getGroupScreenBounds(['C'], w, h);
+      const bAB = getGroupScreenBounds(['A', 'B'], w, h);
+      const bAll = getGroupScreenBounds(['A', 'B', 'C'], w, h);
+
+      if (state.step === 0 && bAB && bA && bB && bC) {
+        // Dashed box around A & B: 先合：5 + 2 = 7
+        const pad = 26;
+        ctx.save();
+        ctx.strokeStyle = 'rgba(42, 198, 255, 0.85)';
+        ctx.lineWidth = 2.2;
+        ctx.setLineDash([8, 6]);
+        roundRect(ctx, bAB.minX - pad, bAB.minY - pad - 12, (bAB.maxX - bAB.minX) + pad * 2, (bAB.maxY - bAB.minY) + pad * 2 + 12, 20);
+        ctx.stroke();
+        ctx.restore();
+
+        drawPill(bAB.cx, bAB.minY - pad - 12, `先合：${state.a} + ${state.b} = ${mid}`, '#0888C2', '#5EE3FF');
+        drawCurvedArrow(bB.cx - 8, bB.minY - 8, bA.maxX + 12, bA.minY + 12, '#35D5FF');
+        drawCurvedArrow(bC.cx - 8, bC.minY - 8, bAB.maxX + 16, bAB.cy - 10, '#36E29B');
+        drawPill(bC.cx, bC.maxY + 26, `又来 ${state.c} 个`, '#10A86B', '#6BF5BC');
+        drawPill(bA.cx, bA.maxY + 26, `原有 ${state.a} 个`, 'rgba(30, 82, 200, 0.9)', '#79B2FF');
+        drawPill(bB.cx, bB.maxY + 26, `先来 ${state.b} 个`, 'rgba(8, 138, 178, 0.9)', '#6CE8FF');
+      } else if (state.step === 1 && bAB && bC) {
+        const pad = 24;
+        ctx.save();
+        ctx.fillStyle = 'rgba(14, 165, 233, 0.10)';
+        ctx.strokeStyle = '#38E0FF';
+        ctx.lineWidth = 2.6;
+        ctx.setLineDash([8, 6]);
+        roundRect(ctx, bAB.minX - pad, bAB.minY - pad - 12, (bAB.maxX - bAB.minX) + pad * 2, (bAB.maxY - bAB.minY) + pad * 2 + 12, 20);
+        ctx.fill();
+        ctx.stroke();
+        ctx.restore();
+
+        drawPill(bAB.cx, bAB.minY - pad - 12, `已合：${state.a} + ${state.b} = ${mid}（记在心里）`, '#0284C7', '#7CEBFF');
+        drawCurvedArrow(bC.cx - 10, bC.minY - 6, bAB.maxX + 14, bAB.cy - 14, '#36E29B');
+        drawPill(bC.cx, bC.maxY + 26, `再合 ${state.c} 个`, '#10A86B', '#6BF5BC');
+      } else if (state.step === 2 && bAll) {
+        const pad = 26;
+        ctx.save();
+        ctx.fillStyle = 'rgba(16, 185, 129, 0.10)';
+        ctx.strokeStyle = '#52F2B2';
+        ctx.lineWidth = 2.6;
+        ctx.setLineDash([8, 6]);
+        roundRect(ctx, bAll.minX - pad, bAll.minY - pad - 12, (bAll.maxX - bAll.minX) + pad * 2, (bAll.maxY - bAll.minY) + pad * 2 + 12, 22);
+        ctx.fill();
+        ctx.stroke();
+        ctx.restore();
+        drawPill(bAll.cx, bAll.minY - pad - 12, `一共：${mid} + ${state.c} = ${total} 个`, '#0E9F6E', '#84F9C8');
+      }
+    } else {
+      // Subtraction annotations
+      const bAll = getGroupScreenBounds(['A', 'B', 'C'], w, h);
+      const bAC = getGroupScreenBounds(['A', 'C'], w, h);
+      const bA = getGroupScreenBounds(['A'], w, h);
+      const bB = getGroupScreenBounds(['B'], w, h);
+      const bC = getGroupScreenBounds(['C'], w, h);
+
+      if (state.step === 0 && bAll) {
+        const pad = 24;
+        ctx.save();
+        ctx.strokeStyle = 'rgba(72, 180, 255, 0.78)';
+        ctx.lineWidth = 2.2;
+        ctx.setLineDash([8, 6]);
+        roundRect(ctx, bAll.minX - pad, bAll.minY - pad - 12, (bAll.maxX - bAll.minX) + pad * 2, (bAll.maxY - bAll.minY) + pad * 2 + 12, 20);
+        ctx.stroke();
+        ctx.restore();
+        drawPill(bAll.cx, bAll.minY - pad - 12, `原有总数：${state.a} 个立体方块`, '#1D56C4', '#7DB9FF');
+      } else if (state.step === 1 && bAC && bB) {
+        const pad = 22;
+        ctx.save();
+        ctx.fillStyle = 'rgba(14, 165, 233, 0.10)';
+        ctx.strokeStyle = '#38E0FF';
+        ctx.lineWidth = 2.5;
+        ctx.setLineDash([8, 6]);
+        roundRect(ctx, bAC.minX - pad, bAC.minY - pad - 12, (bAC.maxX - bAC.minX) + pad * 2, (bAC.maxY - bAC.minY) + pad * 2 + 12, 20);
+        ctx.fill();
+        ctx.stroke();
+        ctx.restore();
+        drawPill(bAC.cx, bAC.minY - pad - 12, `先算：${state.a} − ${state.b} = ${mid}（记住 ${mid}）`, '#0284C7', '#7CEBFF');
+        drawCurvedArrow(bAC.maxX + 8, bAC.cy - 18, bB.minX - 10, bB.cy - 6, '#FF9E57');
+        drawPill(bB.cx, bB.maxY + 24, `先走 ${state.b} 个`, 'rgba(214, 92, 42, 0.9)', '#FFC08A');
+      } else if (state.step === 2 && bA && bB && bC) {
+        const pad = 24;
+        ctx.save();
+        ctx.fillStyle = 'rgba(16, 185, 129, 0.11)';
+        ctx.strokeStyle = '#52F2B2';
+        ctx.lineWidth = 2.6;
+        ctx.setLineDash([8, 6]);
+        roundRect(ctx, bA.minX - pad, bA.minY - pad - 12, (bA.maxX - bA.minX) + pad * 2, (bA.maxY - bA.minY) + pad * 2 + 12, 20);
+        ctx.fill();
+        ctx.stroke();
+        ctx.restore();
+        drawPill(bA.cx, bA.minY - pad - 12, `还剩：${mid} − ${state.c} = ${total} 个`, '#0E9F6E', '#84F9C8');
+        drawPill(bB.cx, bB.maxY + 22, `先走 ${state.b} 个`, 'rgba(204, 86, 40, 0.85)', '#FFC08A');
+        drawPill(bC.cx, bC.maxY + 22, `又走 ${state.c} 个`, 'rgba(196, 52, 92, 0.85)', '#FFA4BE');
+      }
+    }
+  }
+
+  // Draw live 3D XYZ Axis Gizmo in top-right corner
+  function drawGizmo(w) {
+    const cx = w - 62;
+    const cy = 62;
+    const radius = 34;
+
+    ctx.save();
+    // Circle backdrop
+    ctx.fillStyle = 'rgba(4, 16, 58, 0.72)';
+    ctx.strokeStyle = 'rgba(84, 174, 255, 0.45)';
+    ctx.lineWidth = 1.6;
+    ctx.beginPath();
+    ctx.arc(cx, cy, radius, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+
+    const axes = [
+      { v: [1, 0, 0], label: 'X', color: '#F45D8A' },
+      { v: [0, 1, 0], label: 'Z', color: '#45C4FF' },
+      { v: [0, 0, 1], label: 'Y', color: '#3DE39C' }
+    ].map(a => {
+      const r = rotatePoint(a.v[0], a.v[1], a.v[2], state.yaw, state.pitch);
+      return { ...a, rx: r.x, ry: -r.y, rz: r.z };
+    }).sort((a, b) => a.rz - b.rz);
+
+    const len = 22;
+    for (const a of axes) {
+      const ex = cx + a.rx * len;
+      const ey = cy + a.ry * len;
+      ctx.strokeStyle = a.color;
+      ctx.lineWidth = 2.4;
+      ctx.beginPath();
+      ctx.moveTo(cx, cy);
+      ctx.lineTo(ex, ey);
+      ctx.stroke();
+
+      ctx.fillStyle = a.color;
+      ctx.font = '800 11px "Segoe UI", sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(a.label, cx + a.rx * (len + 8), cy + a.ry * (len + 8));
+    }
+
+    ctx.fillStyle = '#FFFFFF';
+    ctx.beginPath();
+    ctx.arc(cx, cy, 3.2, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+  }
+
+  // Main animation loop
+  function tick() {
+    state.time += 0.016;
+    if (state.autoRotate) {
+      state.targetYaw += 0.012;
+    }
+
+    // Smooth camera easing
+    state.yaw += (state.targetYaw - state.yaw) * 0.14;
+    state.pitch += (state.targetPitch - state.pitch) * 0.14;
+    state.zoom += (state.targetZoom - state.zoom) * 0.14;
+
+    // Smooth cube motion easing
+    for (const c of state.cubes) {
+      c.x += (c.tx - c.x) * 0.12;
+      c.y += (c.ty - c.y) * 0.12;
+      c.z += (c.tz - c.z) * 0.12;
+      c.alpha += (c.tAlpha - c.alpha) * 0.12;
+    }
+
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const w = stageWrap.clientWidth;
+    const h = stageWrap.clientHeight;
+    if (canvas.width !== Math.round(w * dpr) || canvas.height !== Math.round(h * dpr)) {
+      canvas.width = Math.round(w * dpr);
+      canvas.height = Math.round(h * dpr);
+    }
+
+    ctx.save();
+    ctx.scale(dpr, dpr);
+    ctx.clearRect(0, 0, w, h);
+
+    drawFloorGrid(w, h);
+    drawCubes(w, h);
+    drawAnnotations(w, h);
+    drawGizmo(w);
+
+    ctx.restore();
+    requestAnimationFrame(tick);
+  }
+
+  // Pointer drag & wheel zoom
+  let dragging = false, lastX = 0, lastY = 0;
+  stageWrap.addEventListener('pointerdown', (e) => {
+    if (e.target.closest('.formula-panel, .step-bar')) return;
+    dragging = true;
+    lastX = e.clientX;
+    lastY = e.clientY;
+    stageWrap.setPointerCapture(e.pointerId);
+  });
+  stageWrap.addEventListener('pointermove', (e) => {
+    if (!dragging) return;
+    const dx = e.clientX - lastX;
+    const dy = e.clientY - lastY;
+    lastX = e.clientX;
+    lastY = e.clientY;
+    state.targetYaw += dx * 0.0085;
+    state.targetPitch = Math.max(-0.2, Math.min(1.35, state.targetPitch + dy * 0.007));
+  });
+  stageWrap.addEventListener('pointerup', () => { dragging = false; });
+  stageWrap.addEventListener('pointercancel', () => { dragging = false; });
+
+  stageWrap.addEventListener('wheel', (e) => {
+    e.preventDefault();
+    state.targetZoom = Math.max(0.55, Math.min(1.65, state.targetZoom - e.deltaY * 0.0008));
+    document.getElementById('btnZoom').textContent = `⊕ 缩放视角 (${Math.round(state.targetZoom * 100)}%)`;
+  }, { passive: false });
+
+  // Global UI actions
+  window.setMode = function(mode) {
+    stopAutoPlay();
+    state.mode = mode;
+    state.presetIdx = 0;
+    const p = PRESETS[mode][0];
+    state.a = p.a; state.b = p.b; state.c = p.c;
+    state.step = 0;
+    buildCubes(true);
+    renderFormulaUI();
+  };
+
+  window.toggleMode = function() {
+    window.setMode(state.mode === 'add' ? 'sub' : 'add');
+  };
+
+  window.selectPreset = function(idx) {
+    stopAutoPlay();
+    state.presetIdx = idx;
+    const p = PRESETS[state.mode][idx];
+    state.a = p.a; state.b = p.b; state.c = p.c;
+    state.step = 0;
+    buildCubes(true);
+    renderFormulaUI();
+  };
+
+  window.goStep = function(step) {
+    state.step = step;
+    updateTargets();
+    renderFormulaUI();
+  };
+
+  window.nextDemoStep = function() {
+    stopAutoPlay();
+    state.step = (state.step + 1) % 3;
+    updateTargets();
+    renderFormulaUI();
+  };
+
+  function stopAutoPlay() {
+    state.autoPlay = false;
+    if (state.autoPlayTimer) {
+      clearInterval(state.autoPlayTimer);
+      state.autoPlayTimer = null;
+    }
+    const btn = document.getElementById('btnAutoPlay');
+    if (btn) {
+      btn.textContent = '▶ 自动播放';
+      btn.classList.remove('active-blue');
+    }
+  }
+
+  window.toggleAutoPlay = function() {
+    if (state.autoPlay) {
+      stopAutoPlay();
+      return;
+    }
+    state.autoPlay = true;
+    const btn = document.getElementById('btnAutoPlay');
+    btn.textContent = '⏸ 停止播放';
+    btn.classList.add('active-blue');
+    window.goStep(0);
+    state.autoPlayTimer = setInterval(() => {
+      state.step = (state.step + 1) % 3;
+      updateTargets();
+      renderFormulaUI();
+    }, 2400);
+  };
+
+  window.toggleAutoRotate = function() {
+    state.autoRotate = !state.autoRotate;
+    const btn = document.getElementById('btnRotate');
+    btn.classList.toggle('active-blue', state.autoRotate);
+    btn.textContent = state.autoRotate ? '⏸ 停止旋转' : '↻ 360° 旋转';
+  };
+
+  window.cycleZoom = function() {
+    state.zoomLevelIdx = (state.zoomLevelIdx + 1) % ZOOM_LEVELS.length;
+    state.targetZoom = ZOOM_LEVELS[state.zoomLevelIdx];
+    document.getElementById('btnZoom').textContent = `⊕ 缩放视角 (${ZOOM_LABELS[state.zoomLevelIdx]})`;
+  };
+
+  window.resetAll = function() {
+    stopAutoPlay();
+    state.autoRotate = false;
+    const btn = document.getElementById('btnRotate');
+    btn.classList.remove('active-blue');
+    btn.textContent = '↻ 360° 旋转';
+    state.targetYaw = -0.62;
+    state.targetPitch = 0.48;
+    state.zoomLevelIdx = 1;
+    state.targetZoom = 1.0;
+    document.getElementById('btnZoom').textContent = '⊕ 缩放视角 (100%)';
+    state.step = 0;
+    updateTargets();
+    renderFormulaUI();
+  };
+
+  // Initialize
+  buildCubes(true);
+  renderFormulaUI();
+  requestAnimationFrame(tick);
+})();
+</script>
+</body>
+</html>
