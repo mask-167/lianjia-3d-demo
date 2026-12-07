@@ -110,38 +110,6 @@
     border-radius: 999px;
     box-shadow: 0 4px 12px rgba(12, 68, 190, 0.45);
   }
-  .back-ppt-btn {
-    background: linear-gradient(135deg, #F59E0B, #D97706);
-    border: 1px solid rgba(254, 240, 138, 0.75);
-    color: #FFFFFF;
-    font-size: 13px;
-    font-weight: 800;
-    padding: 6px 15px;
-    border-radius: 999px;
-    cursor: pointer;
-    box-shadow: 0 4px 12px rgba(217, 119, 6, 0.45);
-    transition: all 0.16s ease;
-    white-space: nowrap;
-  }
-  .back-ppt-btn:hover {
-    transform: translateY(-1px);
-    background: linear-gradient(135deg, #FBBF24, #EA580C);
-  }
-  .return-toast {
-    position: fixed;
-    top: 66px;
-    right: 24px;
-    background: rgba(15, 23, 42, 0.95);
-    border: 1.5px solid #FBBF24;
-    color: #FEF3C7;
-    padding: 10px 16px;
-    border-radius: 12px;
-    font-size: 13px;
-    font-weight: 700;
-    box-shadow: 0 12px 30px rgba(0, 0, 0, 0.55);
-    z-index: 999;
-    display: none;
-  }
 
   /* Main 3D Stage */
   .stage-wrap {
@@ -406,10 +374,8 @@
         <button class="mode-btn" id="modeSubBtn" onclick="setMode('sub')">连减模式</button>
       </div>
       <div class="badge-pill">希沃白板 3D 模型嵌入位</div>
-      <button class="back-ppt-btn" id="btnBackPpt" onclick="returnToPpt()">↩ 返回 PPT</button>
     </div>
   </div>
-  <div class="return-toast" id="returnToast">浏览器限制自动关闭标签页，请按 Alt + Tab 或点右上角 ✕ 秒回 PPT</div>
 
   <div class="stage-wrap" id="stageWrap">
     <canvas id="scene"></canvas>
@@ -1338,23 +1304,6 @@
     updateTargets();
     renderFormulaUI();
   };
-
-  window.returnToPpt = function() {
-    window.close();
-    // Fallback if browser blocks window.close() on non-script-opened tab
-    setTimeout(() => {
-      const toast = document.getElementById('returnToast');
-      if (toast) {
-        toast.style.display = 'block';
-        clearTimeout(window._toastTimer);
-        window._toastTimer = setTimeout(() => { toast.style.display = 'none'; }, 4500);
-      }
-    }, 150);
-  };
-
-  window.addEventListener('keydown', (e) => {
-    if (e.key === 'Escape') window.returnToPpt();
-  });
 
   // Initialize
   buildCubes(true);
