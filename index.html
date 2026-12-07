@@ -338,10 +338,26 @@
     color: #fff;
   }
 
-  @media (max-width: 820px) {
-    .formula-line { font-size: 24px; }
-    .step-bar { top: auto; bottom: 14px; right: 16px; }
+  @media (max-width: 900px) {
+    html, body { padding: 0; }
+    .app-frame { border-radius: 12px; max-height: none; }
+    .top-bar { padding: 8px 14px; flex-wrap: nowrap; }
+    .title-group { font-size: 14px; gap: 7px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .badge-pill { display: none; }
+    .mode-btn { font-size: 12px; padding: 4px 10px; }
+    .formula-panel { left: 14px; top: 10px; gap: 5px; }
+    .formula-box { padding: 7px 14px; border-radius: 12px; gap: 3px; }
+    .formula-line { font-size: 22px; letter-spacing: 1px; }
+    .formula-sub { font-size: 12px; }
+    .mid-badge { font-size: 11px; padding: 1px 8px; }
+    .preset-chip { font-size: 11px; padding: 2px 8px; }
+    .step-bar { top: 10px; right: 94px; padding: 3px; }
+    .step-pill { font-size: 11px; padding: 4px 8px; }
     .stage-hint { display: none; }
+    .bottom-bar { padding: 8px 12px; gap: 6px; flex-wrap: nowrap; }
+    .btn-group { gap: 6px; flex-wrap: nowrap; }
+    .ctrl-btn { padding: 6px 10px; font-size: 12px; gap: 4px; white-space: nowrap; }
+    .switch-tag { padding: 6px 10px; font-size: 12px; white-space: nowrap; }
   }
 </style>
 </head>
@@ -650,7 +666,7 @@
   function project(x, y, z, w, h) {
     const p = rotatePoint(x, y, z, state.yaw, state.pitch);
     const camDist = 14.5;
-    const scale = Math.min(w, h) * 0.112 * state.zoom;
+    const scale = Math.min(w * 0.78, h) * 0.112 * state.zoom;
     const persp = camDist / (camDist - p.z);
     return {
       sx: w * 0.5 + p.x * scale * persp,
